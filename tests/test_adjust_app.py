@@ -70,7 +70,7 @@ def test_app_adjust_preview_and_apply(tmp_path, monkeypatch):
     assert after.getpixel((10, 10))[0] > before.getpixel((10, 10))[0]
     pair, path, info = app.adjust_apply_ui(img, *_vals(mono=True, contrast=20),
                                            progress=lambda *a, **k: None)
-    assert pair[0].size == (1400, 700) == pair[1].size and path.endswith(".png")
+    assert pair[0].size == (1400, 700) == pair[1].size and path.endswith(".webp")
     assert "black & white" in info and "contrast +20" in info
     with pytest.raises(gr.Error):
         app.adjust_apply_ui(None, *_vals(), progress=lambda *a, **k: None)

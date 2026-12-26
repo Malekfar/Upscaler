@@ -69,7 +69,7 @@ def test_app_effects_preview_and_apply(tmp_path, monkeypatch):
     assert after.getpixel((5, 5))[0] < before.getpixel((5, 5))[0]     # corners darkened
     pair, path, info = app.effects_apply_ui(img, *_vals(grain=25, halftone=60),
                                             progress=lambda *a, **k: None)
-    assert pair[0].size == (1400, 700) == pair[1].size and path.endswith(".png")
+    assert pair[0].size == (1400, 700) == pair[1].size and path.endswith(".webp")
     assert "grain 25" in info and "halftone 60" in info
     with pytest.raises(gr.Error):
         app.effects_apply_ui(None, *_vals(), progress=lambda *a, **k: None)

@@ -297,7 +297,7 @@ def test_cli_watermark_text_and_preset(tmp_path):
     src = tmp_path / "p.png"
     _photo().save(src)
     assert main(["watermark", str(src), "--text", "© Test"]) == 0
-    out = tmp_path / "p_wm.png"
+    out = tmp_path / "p_wm.webp"
     assert out.exists() and np.abs(_arr(Image.open(out)) - _arr(_photo())).max() > 20
     dst = tmp_path / "proof.jpg"
     assert main(["watermark", str(src), "-o", str(dst), "--preset", "Proof (tiled)"]) == 0
@@ -320,8 +320,8 @@ def test_cli_watermark_logo_and_folder(tmp_path):
     out = tmp_path / "out"
     assert main(["watermark", str(src_dir), "-o", str(out), "--logo", str(logo_path),
                  "--position", "top left"]) == 0
-    assert sorted(p.name for p in out.glob("*.png")) == ["a_wm.png", "b_wm.png"]
-    box = _changed_box(_photo(), Image.open(out / "a_wm.png"))
+    assert sorted(p.name for p in out.glob("*.webp")) == ["a_wm.webp", "b_wm.webp"]
+    box = _changed_box(_photo(), Image.open(out / "a_wm.webp"))
     assert box[0] < 900 * 0.34 and box[2] < 600 * 0.34      # it really is top-left
 
 

@@ -21,8 +21,8 @@ def test_pdf_build_then_extract_roundtrip(tmp_path):
 
     out = tmp_path / "pages"
     assert main(["pdf", "extract", str(pdf), "-o", str(out), "--dpi", "72"]) == 0
-    pngs = sorted(out.glob("*.png"))
-    assert len(pngs) == 2
+    pages = sorted(out.glob("*.webp"))
+    assert len(pages) == 2
 
 
 def test_pdf_build_from_directory(tmp_path):
@@ -34,7 +34,7 @@ def test_pdf_build_from_directory(tmp_path):
     assert main(["pdf", "build", str(src), "-o", str(pdf)]) == 0
     out = tmp_path / "pages"
     main(["pdf", "extract", str(pdf), "-o", str(out), "--dpi", "72"])
-    assert len(list(out.glob("*.png"))) == 3
+    assert len(list(out.glob("*.webp"))) == 3
 
 
 def test_pdf_extract_default_output_dir(tmp_path):
@@ -43,7 +43,7 @@ def test_pdf_extract_default_output_dir(tmp_path):
     pdf = tmp_path / "doc.pdf"
     main(["pdf", "build", str(a), "-o", str(pdf)])
     assert main(["pdf", "extract", str(pdf), "--dpi", "72"]) == 0
-    assert (tmp_path / "doc_pages" / "doc_p001.png").exists()
+    assert (tmp_path / "doc_pages" / "doc_p001.webp").exists()
 
 
 def test_pdf_build_missing_input_errors(tmp_path):

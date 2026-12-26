@@ -28,7 +28,9 @@ class _FakeUp:
 
 
 def _fake_removebg(img, **k):
-    return img.convert("RGBA")
+    cut = img.convert("RGBA")
+    cut.putpixel((0, 0), (0, 0, 0, 0))
+    return cut
 
 
 # -- removebg ---------------------------------------------------------------
@@ -63,7 +65,7 @@ def test_batch_upscale_dir(tmp_path, monkeypatch):
     out = tmp_path / "out"
     rc = main(["batch", str(tmp_path), "-o", str(out), "--op", "upscale", "--scale", "2"])
     assert rc == 0
-    assert sorted(p.name for p in out.glob("*.png")) == ["a_x2.png", "b_x2.png", "c_x2.png"]
+    assert sorted(p.name for p in out.glob("*.webp")) == ["a_x2.webp", "b_x2.webp", "c_x2.webp"]
 
 
 def test_batch_convert_skips_unreadable(tmp_path, capsys):
@@ -81,7 +83,8 @@ def test_batch_removebg_op(tmp_path, monkeypatch):
     _make(tmp_path / "a.png")
     out = tmp_path / "out"
     assert main(["batch", str(tmp_path), "-o", str(out), "--op", "removebg"]) == 0
-    assert Image.open(out / "a.png").mode == "RGBA"
+    cut = Image.open(out / "a.webp").convert("RGBA")
+    assert cut.getpixel((0, 0))[3] < 10
 
 
 def test_batch_output_must_be_dir(tmp_path):

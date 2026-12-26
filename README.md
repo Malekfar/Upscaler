@@ -133,7 +133,7 @@ that can't store it (JPEG/BMP/PPM/PCX).
 #### Remove background & batch
 
 ```bash
-upscaler removebg photo.jpg -o cutout.png          # transparent PNG (needs [onnx])
+upscaler removebg photo.jpg -o cutout.webp         # transparent WebP (needs [onnx])
 upscaler removebg ./folder -o ./out --feather 2     # batch a directory
 upscaler batch ./folder -o ./out --op upscale --scale 2     # upscale every image
 upscaler batch ./folder -o ./out --op convert -f WebP       # convert every image
@@ -518,11 +518,11 @@ from upscaler import Upscaler, enhance
 
 # reuse one loaded model across many images
 up = Upscaler(scale=4, device="auto")
-up.upscale_file("in.jpg", "out.png")
+up.upscale_file("in.jpg", "out.webp")
 
 # one-shot upscale + sharpen
 result = enhance(Image.open("in.jpg"), scale=2, sharpen=1.0)
-result.save("out.png")
+result.save("out.webp", quality=90)
 ```
 
 ## How it works

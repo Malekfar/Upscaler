@@ -65,11 +65,24 @@ def save_path(src: "str | os.PathLike", kind: str) -> "Path | None":
         return None
 
 
-def save_image(img, kind: str, fmt: str = "PNG") -> "Path | None":
-    """Save a PIL image into the library as ``<kind>_<timestamp>.<fmt>``."""
+def save_image(img, kind: str, fmt: str = "WEBP") -> "Path | None":
+    """Save a PIL image into the library as ``<kind>_<timestamp>.<fmt>``.
+
+    The default is WebP at quality 90. ``fmt`` can still name another Pillow
+    format when a caller needs one.
+    """
     try:
-        ext = ".png" if fmt.upper() == "PNG" else f".{fmt.lower()}"
+        from upscaler import output as image_output
+
+        if fmt.upper() == "WEBP":
+            ext = image_output.EXT
+        elif fmt.upper() == "PNG":
+            ext = ".png"
+        else:
+            ext = f".{fmt.lower()}"
         dest = _unique(ensure_dir() / f"{kind}_{_stamp()}{ext}")
+        if fmt.upper() == "WEBP":
+            return image_output.save(img, dest)
         img.save(dest, fmt)
         return dest
     except (OSError, ValueError, KeyError):

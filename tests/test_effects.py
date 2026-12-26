@@ -235,7 +235,7 @@ def test_cli_effects_look_and_overrides(tmp_path):
     src = tmp_path / "p.png"
     _photo().save(src)
     assert main(["effects", str(src)]) == 0
-    assert (tmp_path / "p_fx.png").exists()
+    assert (tmp_path / "p_fx.webp").exists()
     dst = tmp_path / "vintage.jpg"
     assert main(["effects", str(src), "-o", str(dst), "--look", "Faded vintage"]) == 0
     assert Image.open(dst).format == "JPEG"
@@ -254,7 +254,7 @@ def test_cli_effects_flags_and_folder(tmp_path):
     out = tmp_path / "out"
     assert main(["effects", str(src_dir), "-o", str(out), "--halftone", "100",
                  "--halftone-cell", "2", "--posterize", "4"]) == 0
-    assert sorted(p.name for p in out.glob("*.png")) == ["a_fx.png", "b_fx.png"]
+    assert sorted(p.name for p in out.glob("*.webp")) == ["a_fx.webp", "b_fx.webp"]
     leak = tmp_path / "leak.png"
     assert main(["effects", str(src_dir / "a.png"), "-o", str(leak), "--leak", "70",
                  "--leak-color", "#00ff00", "--leak-angle", "0"]) == 0

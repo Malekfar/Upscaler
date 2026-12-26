@@ -218,7 +218,7 @@ def test_cli_adjust_auto_preset_and_overrides(tmp_path):
     src = tmp_path / "p.png"
     _photo().save(src)
     assert main(["adjust", str(src), "--auto"]) == 0
-    assert (tmp_path / "p_adjusted.png").exists()
+    assert (tmp_path / "p_adjusted.webp").exists()
     dst = tmp_path / "warm.jpg"
     assert main(["adjust", str(src), "-o", str(dst), "--preset", "Warm golden", "--contrast", "25"]) == 0
     assert Image.open(dst).format == "JPEG"
@@ -238,7 +238,7 @@ def test_cli_adjust_mono_region_and_folder(tmp_path):
     out = tmp_path / "out"
     assert main(["adjust", str(src_dir), "-o", str(out), "--mono", "--mono-mix", "40,50,10",
                  "--tone-strength", "60"]) == 0
-    assert sorted(p.name for p in out.glob("*.png")) == ["a_adjusted.png", "b_adjusted.png"]
+    assert sorted(p.name for p in out.glob("*.webp")) == ["a_adjusted.webp", "b_adjusted.webp"]
     grad = tmp_path / "grad.png"
     assert main(["adjust", str(src_dir / "a.png"), "-o", str(grad), "--exposure", "-60",
                  "--shape", "band", "--y", "100", "--h", "10", "--feather", "40", "--outside"]) == 0

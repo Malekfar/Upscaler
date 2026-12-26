@@ -8,11 +8,12 @@ from upscaler import library
 def test_save_image_and_path_and_list(tmp_path, monkeypatch):
     monkeypatch.setattr(library, "LIBRARY_DIR", tmp_path / "lib")
 
-    # a PIL image is archived as a timestamped PNG under its kind
+    # a PIL image is archived as a timestamped WebP under its kind
     img = Image.new("RGB", (8, 8), "red")
     p = library.save_image(img, "upscale")
     assert p is not None and p.exists()
-    assert p.name.startswith("upscale_") and p.suffix == ".png"
+    assert p.name.startswith("upscale_") and p.suffix == ".webp"
+    assert Image.open(p).format == "WEBP"
 
     # an existing file (e.g. a rendered mp4) is copied in, extension preserved
     clip = tmp_path / "clip.mp4"
@@ -23,7 +24,7 @@ def test_save_image_and_path_and_list(tmp_path, monkeypatch):
 
     imgs, vids = library.list_items()
     assert len(imgs) == 1 and len(vids) == 1
-    assert imgs[0].endswith(".png") and vids[0].endswith(".mp4")
+    assert imgs[0].endswith(".webp") and vids[0].endswith(".mp4")
 
 
 def test_save_path_missing_file_is_safe(tmp_path, monkeypatch):

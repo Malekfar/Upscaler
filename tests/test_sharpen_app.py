@@ -95,7 +95,7 @@ def test_app_sharpen_apply(tmp_path, monkeypatch):
     img = _photo(600, 400)
     pair, path, info = app.sharpen_apply_ui(img, *_vals(amount=120),
                                             progress=lambda *a, **k: None)
-    assert pair[0].size == (600, 400) == pair[1].size and path.endswith(".png")
+    assert pair[0].size == (600, 400) == pair[1].size and path.endswith(".webp")
     assert "unsharp" in info and "amount 120" in info
     with pytest.raises(gr.Error):
         app.sharpen_apply_ui(None, *_vals(), progress=lambda *a, **k: None)
