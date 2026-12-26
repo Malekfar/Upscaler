@@ -135,7 +135,7 @@ def test_app_apply_writes_a_png(tmp_path, monkeypatch):
     monkeypatch.setattr(app.library, "save_path", lambda *a, **k: None)
     tpl = dz.built_in("Quote card")
     out, path, info = app.design_apply_ui(*_inputs(tpl, {"quote": "Hi", "author": "Me"}))
-    assert out.size == (1080, 1080) and path.endswith(".png") and "✅" in info
+    assert out.size == (1080, 1080) and path.endswith(".webp") and "✅" in info
     with pytest.raises(app.gr.Error):
         app.design_apply_ui(*_inputs(tpl, canvas="sideways"))
 

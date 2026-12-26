@@ -225,7 +225,7 @@ def test_cli_crop_aspect_border_and_preset(tmp_path):
     src = tmp_path / "p.png"
     _photo().save(src)
     assert main(["crop", str(src), "--aspect", "1:1"]) == 0
-    out = tmp_path / "p_framed.png"
+    out = tmp_path / "p_framed.webp"
     assert Image.open(out).size == (600, 600)
     dst = tmp_path / "polaroid.jpg"
     assert main(["crop", str(src), "-o", str(dst), "--preset", "Polaroid"]) == 0
@@ -243,8 +243,8 @@ def test_cli_crop_transforms_and_folder(tmp_path):
         _photo().save(src_dir / f"{n}.png")
     out = tmp_path / "out"
     assert main(["crop", str(src_dir), "-o", str(out), "--rotate", "90"]) == 0
-    assert sorted(p.name for p in out.glob("*.png")) == ["a_framed.png", "b_framed.png"]
-    assert Image.open(out / "a_framed.png").size == (600, 800)
+    assert sorted(p.name for p in out.glob("*.webp")) == ["a_framed.webp", "b_framed.webp"]
+    assert Image.open(out / "a_framed.webp").size == (600, 800)
     exact = tmp_path / "wall.png"
     assert main(["crop", str(src_dir / "a.png"), "-o", str(exact), "--size", "1600x900",
                  "--straighten", "4", "--lean-v", "30"]) == 0

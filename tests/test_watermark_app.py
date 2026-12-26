@@ -150,7 +150,7 @@ def test_app_wm_apply(tmp_path, monkeypatch):
     monkeypatch.setattr(library, "LIBRARY_DIR", tmp_path / "lib")
     out, path, info = app.watermark_apply_ui(_photo(), None, None, *_vals(text="© Me"),
                                              progress=lambda *a, **k: None)
-    assert out.size == (600, 400) and path.endswith(".png") and '"© Me"' in info
+    assert out.size == (600, 400) and path.endswith(".webp") and '"© Me"' in info
     with pytest.raises(gr.Error):
         app.watermark_apply_ui(None, None, None, *_vals(), progress=lambda *a, **k: None)
     with pytest.raises(gr.Error):

@@ -237,8 +237,8 @@ def test_cli_sharpen_preset_and_overrides(tmp_path):
     src = tmp_path / "p.png"
     _edgy().save(src)
     assert main(["sharpen", str(src)]) == 0
-    assert (tmp_path / "p_sharp.png").exists()
-    assert _acutance(Image.open(tmp_path / "p_sharp.png")) > _acutance(_edgy())
+    assert (tmp_path / "p_sharp.webp").exists()
+    assert _acutance(Image.open(tmp_path / "p_sharp.webp")) > _acutance(_edgy())
     dst = tmp_path / "punch.jpg"
     assert main(["sharpen", str(src), "-o", str(dst), "--preset", "Punchy"]) == 0
     assert Image.open(dst).format == "JPEG"
@@ -256,7 +256,7 @@ def test_cli_sharpen_flags_and_folder(tmp_path):
     out = tmp_path / "out"
     assert main(["sharpen", str(src_dir), "-o", str(out), "--kind", "texture",
                  "--amount", "120", "--detail-balance", "30"]) == 0
-    assert sorted(p.name for p in out.glob("*.png")) == ["a_sharp.png", "b_sharp.png"]
+    assert sorted(p.name for p in out.glob("*.webp")) == ["a_sharp.webp", "b_sharp.webp"]
     # --all-channels turns off luminance-only
     both = tmp_path / "both.png"
     assert main(["sharpen", str(src_dir / "a.png"), "-o", str(both), "--all-channels",

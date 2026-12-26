@@ -469,8 +469,10 @@ class Upscaler:
         )
 
     def upscale_file(self, src, dst) -> Image.Image:
+        from upscaler.output import save as save_image
+
         result = self.upscale(Image.open(src))
-        result.save(dst)
+        save_image(result, dst)
         return result
 
     # -- tiling -----------------------------------------------------------

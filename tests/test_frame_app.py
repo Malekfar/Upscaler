@@ -86,7 +86,7 @@ def test_app_frame_apply(tmp_path, monkeypatch):
     monkeypatch.setattr(library, "LIBRARY_DIR", tmp_path / "lib")
     out, path, info = app.frame_apply_ui(_photo(), *_vals(aspect="Square · 1:1", border=6),
                                          progress=lambda *a, **k: None)
-    assert out.size[0] == out.size[1] and path.endswith(".png")
+    assert out.size[0] == out.size[1] and path.endswith(".webp")
     assert "crop to" in info and "800×600 →" in info
     with pytest.raises(gr.Error):
         app.frame_apply_ui(None, *_vals(), progress=lambda *a, **k: None)

@@ -38,6 +38,7 @@ from PIL import Image, ImageDraw, ImageEnhance
 from upscaler import (adjust, background, blur, config, effects, face, library, manage,
                       panel, steam)
 from upscaler.convert import FORMATS, convert, extension_for
+from upscaler import output as image_output
 from upscaler.document import images_to_pdf, pdf_to_images
 from upscaler.deblur import Deblurrer, DeblurTooLargeError
 from upscaler.engine import (CancelledError, OutputTooLargeError, Upscaler,
@@ -89,6 +90,20 @@ _EXPORT_DIR = Path(tempfile.gettempdir()) / "upscaler-exports"
 def _ensure_export_dir() -> str:
     _EXPORT_DIR.mkdir(parents=True, exist_ok=True)
     return str(_EXPORT_DIR)
+
+
+def _export_still(img, kind: str) -> str:
+    """Write a processed still as WebP quality 90 and copy it into the Library."""
+    fd, path = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=image_output.EXT)
+    os.close(fd)
+    written = image_output.save(img, path)
+    if str(written) != path:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    library.save_path(written, kind)
+    return str(written)
 
 
 def _purge_old_exports(max_age_hours: int = 24) -> None:
@@ -280,11 +295,10 @@ def extract_pdf(pdf_file, dpi):
     fd, zpath = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".zip")
     with os.fdopen(fd, "wb") as fh, zipfile.ZipFile(fh, "w") as z:
         for i, im in enumerate(pages, 1):
-            buf = io.BytesIO()
-            im.save(buf, format="PNG")
-            z.writestr(f"page_{i:03d}.png", buf.getvalue())
+            data, ext = image_output.encode(im)
+            z.writestr(f"page_{i:03d}{ext}", data)
     library.save_path(zpath, "pdf-pages")  # auto-add to the Library
-    return zpath, pages, f"✅ {len(pages)} page(s) → PNG · {int(dpi)} dpi (zip)"
+    return zpath, pages, f"✅ {len(pages)} page(s) → WebP · {int(dpi)} dpi (zip)"
 
 
 # -- Background removal -------------------------------------------------------
@@ -305,14 +319,11 @@ def remove_bg_ui(image, model, feather, progress=gr.Progress()):
             "Couldn't remove the background. The model downloads on first use, so "
             "check your internet connection and try again."
         ) from e
-    progress(0.9, desc="Saving transparent PNG…")
-    fd, path = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".png")
-    os.close(fd)
-    cut.save(path, "PNG")  # PNG keeps the alpha channel
-    library.save_path(path, "removebg")  # auto-add to the Library
+    progress(0.9, desc="Saving transparent WebP…")
+    path = _export_still(cut, "removebg")
     preview = background.on_checkerboard(cut)
     return preview, path, (
-        f"✅ Background removed — {cut.width}×{cut.height}px transparent PNG. "
+        f"✅ Background removed — {cut.width}×{cut.height}px transparent WebP. "
         "Drop it into the Lian Li tab as a sticker."
     )
 
@@ -1029,8 +1040,8 @@ def batch_process(files, op, model, out_size, sharpen, fmt, quality,
                         res = res.resize(
                             (max(1, round(w * r)), max(1, round(h * r))), Image.LANCZOS
                         )
-                out = os.path.join(work, f"{base}_upscaled.png")
-                res.save(out, "PNG")
+                out = os.path.join(work, f"{base}_upscaled.webp")
+                out = str(image_output.save(res, out))
                 gallery.append(res)
                 library.save_image(res, "upscale")
             elif op == "Convert format":
@@ -1054,8 +1065,8 @@ def batch_process(files, op, model, out_size, sharpen, fmt, quality,
                 cut = background.remove_background(
                     src.convert("RGB"), model=bg_model, feather=int(feather)
                 )
-                out = os.path.join(work, f"{base}_cutout.png")
-                cut.save(out, "PNG")
+                out = os.path.join(work, f"{base}_cutout.webp")
+                out = str(image_output.save(cut, out))
                 gallery.append(background.on_checkerboard(cut))
                 library.save_path(out, "removebg")
             saved.append(out)
@@ -1319,9 +1330,9 @@ def panel_enhance_source(media, up_model, *vals, progress=gr.Progress()):
             up = _get_upscaler(up_model, dev, 512, False)
             progress(0.4, desc="Upscaling…")
             result = up.upscale(img)
-            fd, out = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".png")
+            fd, out = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=image_output.EXT)
             os.close(fd)
-            result.save(out, "PNG")
+            out = str(image_output.save(result, out))
             note = (f"✨ Source upscaled ×{up.scale} → {result.width}×{result.height}px. "
                     "Re-fit and export.")
         elif kind == "animated":
@@ -1594,12 +1605,9 @@ def adjust_apply_ui(image, *vals, progress=gr.Progress()):
         raise gr.Error("No faces were found in this photo — pick another region.")
     progress(0.2, desc="Adjusting at full size…")
     out = adjust.apply(img, p, m)
-    progress(0.9, desc="Saving PNG…")
-    fd, path = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".png")
-    os.close(fd)
-    out.save(path, "PNG")
-    library.save_path(path, "adjust")  # auto-add to the Library
-    return (img, out), path, f"✅ {adjust.describe(p, m)} · {out.width}×{out.height}px PNG"
+    progress(0.9, desc="Saving WebP…")
+    path = _export_still(out, "adjust")
+    return (img, out), path, f"✅ {adjust.describe(p, m)} · {out.width}×{out.height}px WebP"
 
 
 # ── Effects & film looks ──────────────────────────────────────────────────────
@@ -1663,12 +1671,9 @@ def effects_apply_ui(image, *vals, progress=gr.Progress()):
         raise gr.Error("No faces were found in this photo — pick another region.")
     progress(0.2, desc="Rendering at full size…")
     out = effects.apply(img, p, m)
-    progress(0.9, desc="Saving PNG…")
-    fd, path = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".png")
-    os.close(fd)
-    out.save(path, "PNG")
-    library.save_path(path, "effects")  # auto-add to the Library
-    return (img, out), path, f"✅ {effects.describe(p, m)} · {out.width}×{out.height}px PNG"
+    progress(0.9, desc="Saving WebP…")
+    path = _export_still(out, "effects")
+    return (img, out), path, f"✅ {effects.describe(p, m)} · {out.width}×{out.height}px WebP"
 
 
 # ── Watermark ─────────────────────────────────────────────────────────────────
@@ -1768,12 +1773,9 @@ def watermark_apply_ui(image, logo, cutout, *vals, progress=gr.Progress()):
         out = wm_tools.apply(img, p, logo, cutout)
     except (ValueError, RuntimeError) as e:
         raise gr.Error(str(e)) from e
-    progress(0.9, desc="Saving PNG…")
-    fd, path = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".png")
-    os.close(fd)
-    out.save(path, "PNG")
-    library.save_path(path, "watermark")  # auto-add to the Library
-    return out, path, f"✅ {wm_tools.describe(p)} · {out.width}×{out.height}px PNG"
+    progress(0.9, desc="Saving WebP…")
+    path = _export_still(out, "watermark")
+    return out, path, f"✅ {wm_tools.describe(p)} · {out.width}×{out.height}px WebP"
 
 
 # ── Design templates ──────────────────────────────────────────────────────────
@@ -1892,12 +1894,9 @@ def design_apply_ui(tpl_json, photo, logo, cutout, canvas, primary, secondary,
                               cutout=cutout)
     except (dz_tools.DesignError, RuntimeError, OSError) as e:
         raise gr.Error(str(e)) from e
-    progress(0.9, desc="Saving PNG…")
-    fd, path = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".png")
-    os.close(fd)
-    out.save(path, "PNG")
-    library.save_path(path, "design")  # auto-add to the Library
-    return out, path, f"✅ {dz_tools.describe(tpl)} · {out.width}×{out.height}px PNG"
+    progress(0.9, desc="Saving WebP…")
+    path = _export_still(out, "design")
+    return out, path, f"✅ {dz_tools.describe(tpl)} · {out.width}×{out.height}px WebP"
 
 
 # ── Screenshot beautifier ─────────────────────────────────────────────────────
@@ -1960,12 +1959,9 @@ def screenshot_apply_ui(image, *vals, progress=gr.Progress()):
         out = shot_tools.apply(img, p)
     except ValueError as e:
         raise gr.Error(str(e)) from e
-    progress(0.9, desc="Saving PNG…")
-    fd, path = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".png")
-    os.close(fd)
-    out.save(path, "PNG")
-    library.save_path(path, "screenshot")  # auto-add to the Library
-    return out, path, f"✅ {shot_tools.describe(p)} · {out.width}×{out.height}px PNG"
+    progress(0.9, desc="Saving WebP…")
+    path = _export_still(out, "screenshot")
+    return out, path, f"✅ {shot_tools.describe(p)} · {out.width}×{out.height}px WebP"
 
 
 # ── Crop & frame ──────────────────────────────────────────────────────────────
@@ -2037,11 +2033,8 @@ def frame_apply_ui(image, *vals, progress=gr.Progress()):
         out = frame_tools.apply(img, p)
     except ValueError as e:
         raise gr.Error(str(e)) from e
-    progress(0.9, desc="Saving PNG…")
-    fd, path = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".png")
-    os.close(fd)
-    out.save(path, "PNG")
-    library.save_path(path, "frame")  # auto-add to the Library
+    progress(0.9, desc="Saving WebP…")
+    path = _export_still(out, "frame")
     return out, path, f"✅ {frame_tools.describe(p, img.size)}"
 
 
@@ -2109,13 +2102,10 @@ def sharpen_apply_ui(image, *vals, progress=gr.Progress()):
         raise gr.Error("No faces were found in this photo — pick another region.")
     progress(0.2, desc="Sharpening at full size…")
     out = sharpen_tools.apply(img, p, m)
-    progress(0.9, desc="Saving PNG…")
-    fd, path = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".png")
-    os.close(fd)
-    out.save(path, "PNG")
-    library.save_path(path, "sharpen")  # auto-add to the Library
+    progress(0.9, desc="Saving WebP…")
+    path = _export_still(out, "sharpen")
     return ((img, out), path,
-            f"✅ {sharpen_tools.describe(p, m, img.size)} · {out.width}×{out.height}px PNG")
+            f"✅ {sharpen_tools.describe(p, m, img.size)} · {out.width}×{out.height}px WebP")
 
 
 # ── Blur toolbox ──────────────────────────────────────────────────────────────
@@ -2220,12 +2210,9 @@ def blur_apply_ui(image, *vals, progress=gr.Progress()):
                        'install onnxruntime with: pip install -e ".[onnx]"')
     progress(0.2, desc="Blurring at full size…")
     out = blur.apply(img, bp, mp)
-    progress(0.9, desc="Saving PNG…")
-    fd, path = tempfile.mkstemp(dir=_ensure_export_dir(), suffix=".png")
-    os.close(fd)
-    out.save(path, "PNG")
-    library.save_path(path, "blur")  # auto-add to the Library
-    return (img, out), path, f"✅ {blur.describe(bp, mp, img.size)} · {out.width}×{out.height}px PNG"
+    progress(0.9, desc="Saving WebP…")
+    path = _export_still(out, "blur")
+    return (img, out), path, f"✅ {blur.describe(bp, mp, img.size)} · {out.width}×{out.height}px WebP"
 
 
 def blur_on_image(image):
@@ -3266,7 +3253,7 @@ def build_demo() -> gr.Blocks:
                 gr.HTML(_section_head(
                     "Cut-out", "Remove Background",
                     "Lift the subject cleanly off its background with AI and save a "
-                    "transparent PNG. It drops straight into the Lian Li tab "
+                    "transparent WebP. It drops straight into the Lian Li tab "
                     "as a sticker.",
                     icon=ICON_AI,
                 ))
@@ -3295,7 +3282,7 @@ def build_demo() -> gr.Blocks:
                                 "is lighter and faster.\n"
                                 "* **1–2px of edge feather** looks most natural; use "
                                 "0 for a crisp, hard edge.\n"
-                                "* **The result is a transparent PNG** — the "
+                                "* **The result is a transparent WebP** — the "
                                 "checkerboard just shows where it's see-through.\n"
                                 "* **Pairs with the Lian Li tab** — drop the cut-out "
                                 "in as a sticker.",
@@ -3310,7 +3297,7 @@ def build_demo() -> gr.Blocks:
                             label="Cut-out (checkerboard = transparent)",
                             height=300, buttons=["fullscreen"], elem_classes=["loupe"],
                         )
-                        bg_file = gr.File(label="Download transparent PNG")
+                        bg_file = gr.File(label="Download transparent WebP")
                         bg_info = gr.Markdown()
 
             # ---- Tab: Color & light (no AI) ----
@@ -4976,7 +4963,7 @@ def build_demo() -> gr.Blocks:
                             pdf_dpi = gr.Slider(
                                 72, 300, value=150, step=1, label="Render DPI",
                                 info="How much detail each PDF page is rendered at. "
-                                "Higher = sharper, larger PNGs. 150 is a good "
+                                "Higher = sharper, larger WebP files. 150 is a good "
                                 "default; use 300 for print quality.",
                             )
                             pdf_extract_btn = gr.Button(
@@ -6256,7 +6243,7 @@ def build_demo() -> gr.Blocks:
 
 def main(inbrowser: bool = False) -> None:
     build_demo().launch(
-        server_name="127.0.0.1",
+        server_name=os.environ.get("UPSCALER_HOST", "127.0.0.1"),
         server_port=int(os.environ.get("UPSCALER_PORT", "7860")),
         theme=THEME,
         css=_CSS,

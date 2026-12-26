@@ -188,7 +188,7 @@ class RecipeResult:
     image: Image.Image
     data: "bytes | None" = None     # set when the output settings produced a file
     fmt: str = ""
-    extension: str = "png"
+    extension: str = "webp"
     note: str = ""
 
 
@@ -210,8 +210,9 @@ def run(img: Image.Image, recipe: Recipe, depth_model: "str | None" = None,
         result.note = optimize.describe(got)
     elif recipe.output_format:
         from upscaler.convert import convert, extension_for
+        from upscaler.output import QUALITY
 
-        result.data = convert(out, recipe.output_format, quality=92)
+        result.data = convert(out, recipe.output_format, quality=QUALITY)
         result.fmt = recipe.output_format
         result.extension = extension_for(recipe.output_format)
 

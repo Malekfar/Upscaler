@@ -35,6 +35,11 @@ def load() -> "dict[str, str]":
                 cfg.update({k: data[k] for k in DEFAULTS if k in data})
     except (OSError, ValueError):
         pass
+    # A container sets this so the process stays on CPU even if a saved
+    # preference still says "auto" or names a GPU.
+    env_device = os.environ.get("UPSCALER_DEVICE", "").strip()
+    if env_device:
+        cfg["device"] = env_device
     return cfg
 
 

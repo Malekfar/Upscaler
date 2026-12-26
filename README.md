@@ -35,6 +35,16 @@ pip install "local-upscaler[gui]"
 upscaler-gui                          # opens the app in your browser
 ```
 
+### Docker (CPU)
+
+```bash
+docker compose up --build
+```
+
+Then open <http://127.0.0.1:7860>. The `upscaler-cpu` service installs the CPU
+build of PyTorch and keeps the app on the CPU. Model weights, the library, and
+settings stay in the `upscaler-data` volume across restarts.
+
 Drag a photo in, click **Enhance**, done. Model weights download automatically
 (with checksum verification) the first time you use them.
 
@@ -133,7 +143,7 @@ that can't store it (JPEG/BMP/PPM/PCX).
 #### Remove background & batch
 
 ```bash
-upscaler removebg photo.jpg -o cutout.png          # transparent PNG (needs [onnx])
+upscaler removebg photo.jpg -o cutout.webp         # transparent WebP (needs [onnx])
 upscaler removebg ./folder -o ./out --feather 2     # batch a directory
 upscaler batch ./folder -o ./out --op upscale --scale 2     # upscale every image
 upscaler batch ./folder -o ./out --op convert -f WebP       # convert every image
@@ -518,11 +528,11 @@ from upscaler import Upscaler, enhance
 
 # reuse one loaded model across many images
 up = Upscaler(scale=4, device="auto")
-up.upscale_file("in.jpg", "out.png")
+up.upscale_file("in.jpg", "out.webp")
 
 # one-shot upscale + sharpen
 result = enhance(Image.open("in.jpg"), scale=2, sharpen=1.0)
-result.save("out.png")
+result.save("out.webp", quality=90)
 ```
 
 ## How it works

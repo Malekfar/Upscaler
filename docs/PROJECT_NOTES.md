@@ -65,7 +65,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e .                 # extras: ".[gui]" ".[onnx]" ".[dev]"
 
 # CLI
-upscaler photo.jpg -o out.png --scale 4
+upscaler photo.jpg -o out.webp --scale 4
 upscaler photo.jpg --scale 2 --sharpen        # gentler + sharpen pass
 upscaler blurry.jpg --deblur --scale 4        # NAFNet deblur first
 upscaler ./folder -o ./out --scale 2          # batch a directory
@@ -78,7 +78,7 @@ UPSCALER_PORT=7860 python app.py              # http://127.0.0.1:7860
 
 # library
 python -c "from upscaler import enhance; from PIL import Image; \
-  enhance(Image.open('in.jpg'), scale=2, sharpen=1.0).save('out.png')"
+  enhance(Image.open('in.jpg'), scale=2, sharpen=1.0).save('out.webp', quality=90)"
 ```
 
 ---

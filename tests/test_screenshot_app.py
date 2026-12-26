@@ -101,7 +101,7 @@ def test_app_sh_apply_writes_a_png_and_needs_an_image(tmp_path, monkeypatch):
     monkeypatch.setattr(app, "_ensure_export_dir", lambda: str(tmp_path))
     monkeypatch.setattr(app.library, "save_path", lambda *a, **k: None)
     out, path, info = app.screenshot_apply_ui(_shot(), *_vals(padding=10.0))
-    assert out.width > 300 and path.endswith(".png") and "✅" in info
+    assert out.width > 300 and path.endswith(".webp") and "✅" in info
     with Image.open(path) as im:
         assert im.size == out.size
     with pytest.raises(app.gr.Error):

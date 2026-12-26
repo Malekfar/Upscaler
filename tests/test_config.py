@@ -32,3 +32,10 @@ def test_corrupt_file_falls_back(tmp_path, monkeypatch):
     p.write_text("{ not valid json")
     monkeypatch.setattr(config, "CONFIG_PATH", p)
     assert config.load() == config.DEFAULTS
+
+
+def test_device_env_overrides_saved_preference(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "CONFIG_PATH", tmp_path / "config.json")
+    assert config.save(device="cuda", model="realesrgan-x2plus", output_dir="")
+    monkeypatch.setenv("UPSCALER_DEVICE", "cpu")
+    assert config.load()["device"] == "cpu"

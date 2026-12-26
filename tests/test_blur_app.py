@@ -57,7 +57,7 @@ def test_app_blur_preview_and_apply(tmp_path, monkeypatch):
     assert before.size == (900, 450) == after.size          # preview is downscaled
     pair, path, info = app.blur_apply_ui(img, *_vals(kind="pixelate", shape="ellipse", strength=60),
                                          progress=lambda *a, **k: None)
-    assert pair[0].size == (1200, 600) == pair[1].size and path.endswith(".png")
+    assert pair[0].size == (1200, 600) == pair[1].size and path.endswith(".webp")
     assert "pixelate" in info and "inside the ellipse" in info
     with pytest.raises(gr.Error):
         app.blur_apply_ui(img, *_vals(shape="painted"), progress=lambda *a, **k: None)

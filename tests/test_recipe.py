@@ -197,7 +197,7 @@ def test_cli_runs_a_built_in(tmp_path):
     src = tmp_path / "p.jpg"
     _photo().save(src)
     assert main(["recipe", "Film look", str(src)]) == 0
-    out = tmp_path / "p_film-look.png"
+    out = tmp_path / "p_film-look.webp"
     assert out.exists() and not np.array_equal(_arr(Image.open(out)), _arr(_photo()))
 
 

@@ -180,7 +180,7 @@ def test_cli_blur_defaults_and_shapes(tmp_path):
     src = tmp_path / "p.png"
     _photo().save(src)
     assert main(["blur", str(src)]) == 0
-    out = tmp_path / "p_blur.png"
+    out = tmp_path / "p_blur.webp"
     assert out.exists() and Image.open(out).size == (320, 200)
     dst = tmp_path / "face.jpg"
     assert main(["blur", str(src), "-o", str(dst), "--kind", "pixelate", "--shape", "ellipse",
@@ -202,7 +202,7 @@ def test_cli_blur_painted_mask_and_folder(tmp_path):
     out = tmp_path / "out"
     assert main(["blur", str(src_dir), "-o", str(out), "--shape", "painted", "--mask", str(mask),
                  "--kind", "box", "--strength", "40"]) == 0
-    assert sorted(p.name for p in out.glob("*.png")) == ["a_blur.png", "b_blur.png"]
+    assert sorted(p.name for p in out.glob("*.webp")) == ["a_blur.webp", "b_blur.webp"]
 
 
 def test_cli_blur_errors(tmp_path, capsys):

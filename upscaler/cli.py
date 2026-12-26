@@ -14,6 +14,9 @@ from tqdm import tqdm
 
 from upscaler import fit
 from upscaler.convert import FORMATS, convert_file, extension_for
+from upscaler.output import EXT as _OUT_EXT
+from upscaler.output import QUALITY as _OUT_QUALITY
+from upscaler.output import save as save_image
 from upscaler.document import images_to_pdf, pdf_to_images
 from upscaler.video import upscale_video
 from upscaler.deblur import Deblurrer
@@ -38,7 +41,7 @@ def _output_path(src: Path, out: Path | None, scale: int) -> Path:
         return out
     out_dir = out if out else src.parent
     out_dir.mkdir(parents=True, exist_ok=True)
-    return out_dir / f"{src.stem}_x{scale}.png"
+    return out_dir / f"{src.stem}_x{scale}{_OUT_EXT}"
 
 
 def _no_clobber(src: Path, dst: Path, tag: str) -> Path:
@@ -200,7 +203,7 @@ def run_pdf(argv: list[str]) -> int:
     out_dir = args.output or args.input.parent / f"{args.input.stem}_pages"
     out_dir.mkdir(parents=True, exist_ok=True)
     for i, im in enumerate(pages, 1):
-        im.save(out_dir / f"{args.input.stem}_p{i:03d}.png")
+        save_image(im, out_dir / f"{args.input.stem}_p{i:03d}{_OUT_EXT}")
     print(f"→ {out_dir} ({len(pages)} page(s))", file=sys.stderr)
     return 0
 
@@ -333,7 +336,7 @@ def _png_output_path(src: Path, out: Path | None) -> Path:
         return out
     out_dir = out if out else src.parent
     out_dir.mkdir(parents=True, exist_ok=True)
-    return _no_clobber(src, out_dir / f"{src.stem}.png", "cutout")
+    return _no_clobber(src, out_dir / f"{src.stem}{_OUT_EXT}", "cutout")
 
 
 def build_removebg_parser() -> argparse.ArgumentParser:
@@ -341,10 +344,10 @@ def build_removebg_parser() -> argparse.ArgumentParser:
 
     p = argparse.ArgumentParser(
         prog="upscaler removebg",
-        description="Remove the background — outputs a transparent PNG.",
+        description="Remove the background — outputs a transparent WebP.",
     )
     p.add_argument("input", type=Path, nargs="?", help="Image file or directory.")
-    p.add_argument("-o", "--output", type=Path, help="Output .png file or directory.")
+    p.add_argument("-o", "--output", type=Path, help="Output .webp file or directory.")
     p.add_argument(
         "-m", "--model", choices=sorted(BG_MODELS),
         help=f"Background model (default: {DEFAULT_BG_MODEL}).",
@@ -378,8 +381,7 @@ def run_removebg(argv: list[str]) -> int:
     for src in tqdm(inputs, disable=len(inputs) == 1, desc="removebg"):
         try:
             out = remove_background(Image.open(src), feather=args.feather, **kw)
-            dst = _png_output_path(src, args.output)
-            out.save(dst)
+            dst = save_image(out, _png_output_path(src, args.output))
         except ImportError:
             print(f"error: {_ONNX_HINT}", file=sys.stderr)
             return 2
@@ -443,7 +445,7 @@ def run_batch(argv: list[str]) -> int:
             res = up.upscale(Image.open(src))
             if args.sharpen > 0:
                 res = unsharp_mask(res, strength=args.sharpen)
-            res.save(out_dir / f"{src.stem}_x{up.scale}.png")
+            save_image(res, out_dir / f"{src.stem}_x{up.scale}{_OUT_EXT}")
     elif args.op == "convert":
         fmt = args.format or "PNG"  # FORMATS keys are display names, not exts
 
@@ -456,7 +458,7 @@ def run_batch(argv: list[str]) -> int:
 
         def do(src: Path) -> None:
             out = remove_background(Image.open(src), feather=args.feather, **kw)
-            out.save(out_dir / f"{src.stem}.png")
+            save_image(out, out_dir / f"{src.stem}{_OUT_EXT}")
 
     failed = 0
     for src in tqdm(inputs, desc=f"batch {args.op}"):
@@ -643,7 +645,7 @@ def build_blur_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-o", "--output", type=Path,
         help="Output file (format from the extension) or a directory for a folder "
-        "of images. Default: <name>_blur.png next to the input.",
+        "of images. Default: <name>_blur.webp next to the input.",
     )
     p.add_argument("--kind", choices=blur.KINDS, default="gaussian", help="Blur type (default gaussian).")
     p.add_argument(
@@ -666,7 +668,7 @@ def build_blur_parser() -> argparse.ArgumentParser:
                    help="--shape depth: how deep the sharp zone runs, 0-100 (default 25).")
     p.add_argument("--depth-model", default=None,
                    help="Depth network to use; see the notes in the model registry.")
-    p.add_argument("-q", "--quality", type=int, default=92, help="Quality for JPEG/WebP outputs (default 92).")
+    p.add_argument("-q", "--quality", type=int, default=_OUT_QUALITY, help="Quality for JPEG/WebP outputs (default 90).")
     return p
 
 
@@ -738,7 +740,7 @@ def _suffixed_output_path(src: Path, out: Path | None, suffix: str) -> Path:
         return out
     out_dir = out if out else src.parent
     out_dir.mkdir(parents=True, exist_ok=True)
-    return out_dir / f"{src.stem}_{suffix}.png"
+    return out_dir / f"{src.stem}_{suffix}{_OUT_EXT}"
 
 
 def _blur_output_path(src: Path, out: Path | None) -> Path:
@@ -806,10 +808,7 @@ def run_blur(argv: list[str]) -> int:
                           file=sys.stderr)
                 region = replace(region, depth=dmap, focus=focus)
             out = blur.apply(img, bp, region)
-            if dst.suffix.lower() in (".jpg", ".jpeg", ".bmp"):
-                out = out.convert("RGB")
-            save_kw = {"quality": args.quality} if dst.suffix.lower() in (".jpg", ".jpeg", ".webp") else {}
-            out.save(dst, **save_kw)
+            dst = save_image(out, dst, quality=args.quality)
             print(f"{src.name}: {blur.describe(bp, region, img.size)} → {dst}", file=sys.stderr)
         except (Image.UnidentifiedImageError, OSError, ValueError, RuntimeError) as e:
             print(f"error on {src.name}: {e}", file=sys.stderr)
@@ -848,7 +847,7 @@ def build_adjust_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-o", "--output", type=Path,
         help="Output file (format from the extension) or a directory for a folder of "
-        "images. Default: <name>_adjusted.png next to the input.",
+        "images. Default: <name>_adjusted.webp next to the input.",
     )
     p.add_argument("--preset", choices=list(adjust.PRESETS),
                    help="Start from a named look, then apply any flags on top.")
@@ -862,8 +861,8 @@ def build_adjust_parser() -> argparse.ArgumentParser:
     p.add_argument("--tone", default=None, metavar="HEX",
                    help="Tone color for a sepia / cyanotype look, used with --tone-strength.")
     _add_region_args(p, verb="adjust", feather=15.0)
-    p.add_argument("-q", "--quality", type=int, default=92,
-                   help="Quality for JPEG/WebP outputs (default 92).")
+    p.add_argument("-q", "--quality", type=int, default=_OUT_QUALITY,
+                   help="Quality for JPEG/WebP outputs (default 90).")
     return p
 
 
@@ -914,10 +913,7 @@ def run_adjust(argv: list[str]) -> int:
             if region is None:
                 continue
             out = adjust.apply(img, p, region)
-            if dst.suffix.lower() in (".jpg", ".jpeg", ".bmp"):
-                out = out.convert("RGB")
-            save_kw = {"quality": args.quality} if dst.suffix.lower() in (".jpg", ".jpeg", ".webp") else {}
-            out.save(dst, **save_kw)
+            dst = save_image(out, dst, quality=args.quality)
             print(f"{src.name}: {adjust.describe(p, region)} → {dst}", file=sys.stderr)
         except (Image.UnidentifiedImageError, OSError, ValueError, RuntimeError) as e:
             print(f"error on {src.name}: {e}", file=sys.stderr)
@@ -974,7 +970,7 @@ def build_effects_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-o", "--output", type=Path,
         help="Output file (format from the extension) or a directory for a folder of "
-        "images. Default: <name>_fx.png next to the input.",
+        "images. Default: <name>_fx.webp next to the input.",
     )
     p.add_argument("--look", choices=list(effects.PRESETS),
                    help="Start from a ready-made look, then apply any flags on top.")
@@ -985,8 +981,8 @@ def build_effects_parser() -> argparse.ArgumentParser:
     for name, help_text in _EFFECT_COLOR_OPTS:
         p.add_argument(f"--{name}", default=None, metavar="HEX", help=help_text)
     _add_region_args(p, verb="affect", feather=15.0)
-    p.add_argument("-q", "--quality", type=int, default=92,
-                   help="Quality for JPEG/WebP outputs (default 92).")
+    p.add_argument("-q", "--quality", type=int, default=_OUT_QUALITY,
+                   help="Quality for JPEG/WebP outputs (default 90).")
     return p
 
 
@@ -1024,10 +1020,7 @@ def run_effects(argv: list[str]) -> int:
             if region is None:
                 continue
             out = effects.apply(img, p, region)
-            if dst.suffix.lower() in (".jpg", ".jpeg", ".bmp"):
-                out = out.convert("RGB")
-            save_kw = {"quality": args.quality} if dst.suffix.lower() in (".jpg", ".jpeg", ".webp") else {}
-            out.save(dst, **save_kw)
+            dst = save_image(out, dst, quality=args.quality)
             print(f"{src.name}: {effects.describe(p, region)} → {dst}", file=sys.stderr)
         except (Image.UnidentifiedImageError, OSError, ValueError, RuntimeError) as e:
             print(f"error on {src.name}: {e}", file=sys.stderr)
@@ -1048,7 +1041,7 @@ def build_sharpen_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-o", "--output", type=Path,
         help="Output file (format from the extension) or a directory for a folder of "
-        "images. Default: <name>_sharp.png next to the input.",
+        "images. Default: <name>_sharp.webp next to the input.",
     )
     p.add_argument("--preset", choices=list(st.PRESETS),
                    help="Start from a preset, then apply any flags on top.")
@@ -1072,8 +1065,8 @@ def build_sharpen_parser() -> argparse.ArgumentParser:
     p.add_argument("--detail-balance", type=float, default=None,
                    help="--kind texture: fine (0) … structure (100), default 50.")
     _add_region_args(p, verb="sharpen", feather=15.0)
-    p.add_argument("-q", "--quality", type=int, default=92,
-                   help="Quality for JPEG/WebP outputs (default 92).")
+    p.add_argument("-q", "--quality", type=int, default=_OUT_QUALITY,
+                   help="Quality for JPEG/WebP outputs (default 90).")
     return p
 
 
@@ -1114,10 +1107,7 @@ def run_sharpen(argv: list[str]) -> int:
             if region is None:
                 continue
             out = st.apply(img, p, region)
-            if dst.suffix.lower() in (".jpg", ".jpeg", ".bmp"):
-                out = out.convert("RGB")
-            save_kw = {"quality": args.quality} if dst.suffix.lower() in (".jpg", ".jpeg", ".webp") else {}
-            out.save(dst, **save_kw)
+            dst = save_image(out, dst, quality=args.quality)
             print(f"{src.name}: {st.describe(p, region, img.size)} → {dst}", file=sys.stderr)
         except (Image.UnidentifiedImageError, OSError, ValueError, RuntimeError) as e:
             print(f"error on {src.name}: {e}", file=sys.stderr)
@@ -1138,7 +1128,7 @@ def build_frame_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-o", "--output", type=Path,
         help="Output file (format from the extension) or a directory for a folder of "
-        "images. Default: <name>_framed.png next to the input.",
+        "images. Default: <name>_framed.webp next to the input.",
     )
     p.add_argument("--preset", choices=list(frame.PRESETS),
                    help="Start from a preset, then apply any flags on top.")
@@ -1172,8 +1162,8 @@ def build_frame_parser() -> argparse.ArgumentParser:
     p.add_argument("--radius", type=float, default=None, metavar="PCT",
                    help="Rounded corners, %% of the short side.")
     p.add_argument("--shadow", type=float, default=None, help="Drop shadow 0..100 (needs a border).")
-    p.add_argument("-q", "--quality", type=int, default=92,
-                   help="Quality for JPEG/WebP outputs (default 92).")
+    p.add_argument("-q", "--quality", type=int, default=_OUT_QUALITY,
+                   help="Quality for JPEG/WebP outputs (default 90).")
     return p
 
 
@@ -1233,10 +1223,7 @@ def run_frame(argv: list[str]) -> int:
             with Image.open(src) as im:
                 img = im.convert("RGBA") if "A" in im.getbands() else im.convert("RGB")
             out = frame.apply(img, p)
-            if dst.suffix.lower() in (".jpg", ".jpeg", ".bmp"):
-                out = out.convert("RGB")
-            save_kw = {"quality": args.quality} if dst.suffix.lower() in (".jpg", ".jpeg", ".webp") else {}
-            out.save(dst, **save_kw)
+            dst = save_image(out, dst, quality=args.quality)
             print(f"{src.name}: {frame.describe(p, img.size)} → {dst}", file=sys.stderr)
         except (Image.UnidentifiedImageError, OSError, ValueError) as e:
             print(f"error on {src.name}: {e}", file=sys.stderr)
@@ -1257,7 +1244,7 @@ def build_watermark_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-o", "--output", type=Path,
         help="Output file (format from the extension) or a directory for a folder of "
-        "images. Default: <name>_wm.png next to the input.",
+        "images. Default: <name>_wm.webp next to the input.",
     )
     p.add_argument("--preset", choices=list(wm.PRESETS),
                    help="Start from a preset, then apply any flags on top.")
@@ -1293,8 +1280,8 @@ def build_watermark_parser() -> argparse.ArgumentParser:
                    help="--behind: soften the cut-out edge where it meets the text.")
     p.add_argument("--subject-shadow", type=float, default=None,
                    help="--behind: the subject's shadow onto the mark, 0..100.")
-    p.add_argument("-q", "--quality", type=int, default=92,
-                   help="Quality for JPEG/WebP outputs (default 92).")
+    p.add_argument("-q", "--quality", type=int, default=_OUT_QUALITY,
+                   help="Quality for JPEG/WebP outputs (default 90).")
     return p
 
 
@@ -1357,10 +1344,7 @@ def run_watermark(argv: list[str]) -> int:
             with Image.open(src) as im:
                 img = im.convert("RGBA") if "A" in im.getbands() else im.convert("RGB")
             out = wm.apply(img, p, logo)
-            if dst.suffix.lower() in (".jpg", ".jpeg", ".bmp"):
-                out = out.convert("RGB")
-            save_kw = {"quality": args.quality} if dst.suffix.lower() in (".jpg", ".jpeg", ".webp") else {}
-            out.save(dst, **save_kw)
+            dst = save_image(out, dst, quality=args.quality)
             print(f"{src.name}: {wm.describe(p)} → {dst}", file=sys.stderr)
         except (Image.UnidentifiedImageError, OSError, ValueError) as e:
             print(f"error on {src.name}: {e}", file=sys.stderr)
@@ -1382,7 +1366,7 @@ def build_screenshot_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "-o", "--output", type=Path,
         help="Output file (format from the extension) or a directory for a folder of "
-        "images. Default: <name>_shot.png next to the input.",
+        "images. Default: <name>_shot.webp next to the input.",
     )
     p.add_argument("--preset", choices=list(sh.PRESETS),
                    help="Start from a preset, then apply any flags on top.")
@@ -1423,8 +1407,8 @@ def build_screenshot_parser() -> argparse.ArgumentParser:
                    "auto to follow the shot (default auto).")
     p.add_argument("--size", default=None, metavar="WxH",
                    help="Land on exact pixels, e.g. 1600x900.")
-    p.add_argument("-q", "--quality", type=int, default=92,
-                   help="Quality for JPEG/WebP outputs (default 92).")
+    p.add_argument("-q", "--quality", type=int, default=_OUT_QUALITY,
+                   help="Quality for JPEG/WebP outputs (default 90).")
     return p
 
 
@@ -1479,11 +1463,7 @@ def run_screenshot(argv: list[str]) -> int:
             with Image.open(src) as im:
                 img = im.convert("RGBA") if "A" in im.getbands() else im.convert("RGB")
             out = sh.apply(img, p)
-            if dst.suffix.lower() in (".jpg", ".jpeg", ".bmp"):
-                out = out.convert("RGB")
-            save_kw = ({"quality": args.quality}
-                       if dst.suffix.lower() in (".jpg", ".jpeg", ".webp") else {})
-            out.save(dst, **save_kw)
+            dst = save_image(out, dst, quality=args.quality)
             print(f"{src.name}: {sh.describe(p)} → {dst} ({out.width}×{out.height})",
                   file=sys.stderr)
         except (Image.UnidentifiedImageError, OSError, ValueError) as e:
@@ -1505,7 +1485,7 @@ def build_design_parser() -> argparse.ArgumentParser:
     p.add_argument("template", nargs="?",
                    help="A built-in template name, or a path to a saved .json one.")
     p.add_argument("-o", "--output", type=Path,
-                   help="Where to write it. Default: <template>.png in the "
+                   help="Where to write it. Default: <template>.webp in the "
                    "current directory.")
     p.add_argument("--list", action="store_true", dest="list_templates",
                    help="List the templates that ship, and exit.")
@@ -1525,8 +1505,8 @@ def build_design_parser() -> argparse.ArgumentParser:
                    help="Render at another canvas: a name from the app, or 1200x800.")
     p.add_argument("--save", type=Path, metavar="FILE.json",
                    help="Write the template out as JSON you can edit, and exit.")
-    p.add_argument("-q", "--quality", type=int, default=92,
-                   help="Quality for JPEG/WebP outputs (default 92).")
+    p.add_argument("-q", "--quality", type=int, default=_OUT_QUALITY,
+                   help="Quality for JPEG/WebP outputs (default 90).")
     return p
 
 
@@ -1605,18 +1585,13 @@ def run_design(argv: list[str]) -> int:
         print(f"error: {tpl.name!r} needs --photo", file=sys.stderr)
         return 2
 
-    dst = args.output or Path(f"{tpl.name.lower().replace(' ', '-')}.png")
+    dst = args.output or Path(f"{tpl.name.lower().replace(' ', '-')}{_OUT_EXT}")
     try:
         out = dz.render(tpl, photo=photo, texts=texts, logo=logo)
     except (dz.DesignError, RuntimeError, OSError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    if dst.suffix.lower() in (".jpg", ".jpeg", ".bmp"):
-        out = out.convert("RGB")
-    save_kw = ({"quality": args.quality}
-               if dst.suffix.lower() in (".jpg", ".jpeg", ".webp") else {})
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    out.save(dst, **save_kw)
+    dst = save_image(out, dst, quality=args.quality)
     gaps = dz.missing(tpl, photo, texts, logo)
     if gaps:
         print(f"note: still using the template's own copy for {', '.join(gaps)}",
@@ -1877,10 +1852,7 @@ def run_recipe(argv: list[str]) -> int:
             if res.data:
                 dst.write_bytes(res.data)
             else:
-                out = res.image
-                if dst.suffix.lower() in (".jpg", ".jpeg", ".bmp"):
-                    out = out.convert("RGB")
-                out.save(dst)
+                dst = save_image(res.image, dst)
             print(f"{src.name} → {dst}" + (f"  ({res.note})" if res.note else ""),
                   file=sys.stderr)
         except (Image.UnidentifiedImageError, OSError, ValueError, RuntimeError) as e:
@@ -1896,7 +1868,7 @@ def build_parser() -> argparse.ArgumentParser:
         epilog="Subcommands: `upscaler convert <input> -o out.webp` (format), "
         "`upscaler pdf build *.png -o out.pdf` / `upscaler pdf extract in.pdf`, "
         "`upscaler video in.mp4 -o out.mp4`, "
-        "`upscaler removebg <input> -o out.png`, "
+        "`upscaler removebg <input> -o out.webp`, "
         "`upscaler batch <dir> -o <dir> --op upscale|convert|removebg`, "
         "`upscaler steam clip.mp4 -o <dir>` (Steam Workshop Showcase tiles), "
         "`upscaler blur photo.jpg --kind lens --shape ellipse --outside` (blur toolbox), "
@@ -2079,8 +2051,7 @@ def main(argv: list[str] | None = None) -> int:
                 result = face_restorer.restore(result, args.face_strength)
             if args.sharpen > 0:
                 result = unsharp_mask(result, strength=args.sharpen)
-            dst = _output_path(src, args.output, up.scale)
-            result.save(dst)
+            dst = save_image(result, _output_path(src, args.output, up.scale))
         # RuntimeError/ValueError cover weight-download and inference failures —
         # a folder batch should report and continue, not dump a traceback.
         except (Image.UnidentifiedImageError, OSError, RuntimeError, ValueError) as e:

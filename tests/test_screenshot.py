@@ -305,7 +305,7 @@ def test_cli_runs_a_preset_and_names_the_output(tmp_path):
     src = tmp_path / "grab.png"
     _shot(400, 300).save(src)
     assert main(["screenshot", str(src), "--preset", "Indigo mesh"]) == 0
-    out = tmp_path / "grab_shot.png"
+    out = tmp_path / "grab_shot.webp"
     assert out.exists()
     with Image.open(out) as im:
         assert im.width > 400 and im.height > 300
@@ -338,7 +338,7 @@ def test_cli_folder_and_errors(tmp_path, capsys):
         _shot().save(src_dir / f"{name}.png")
     out = tmp_path / "out"
     assert main(["screenshot", str(src_dir), "-o", str(out), "--preset", "Sunset"]) == 0
-    assert sorted(p.name for p in out.glob("*")) == ["a_shot.png", "b_shot.png"]
+    assert sorted(p.name for p in out.glob("*")) == ["a_shot.webp", "b_shot.webp"]
 
     assert main(["screenshot", str(tmp_path / "nope.png")]) == 2
     assert "not found" in capsys.readouterr().err

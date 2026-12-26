@@ -181,7 +181,7 @@ pip install --upgrade "local-upscaler[gui]"
 Everything the GUI does is also a command — handy for folders full of images:
 
 ```
-upscaler photo.jpg                       # 4x upscale → photo_upscaled.png
+upscaler photo.jpg                       # 4x upscale → photo_x4.webp
 upscaler photo.jpg --scale 2 --sharpen   # 2x + sharpen
 upscaler ./my_folder -o ./out --scale 4  # whole folder
 upscaler --help                          # everything else
