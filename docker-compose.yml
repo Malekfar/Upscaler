@@ -22,6 +22,25 @@ services:
       - api-output:/data/api-output
     restart: unless-stopped
 
+  # MacBook / Docker Desktop: Linux VM has no NVIDIA GPU and no Metal/MPS.
+  # Start with: docker compose up --build upscaler-mac
+  upscaler-mac:
+    profiles: ["mac"]
+    build:
+      context: .
+      args:
+        TORCH_INDEX_URL: https://download.pytorch.org/whl/cpu
+    image: upscaler:cpu
+    ports:
+      - "9090:7860"
+    environment:
+      UPSCALER_API_OUTPUT_DIR: /data/api-output
+    volumes:
+      - weights:/data/weights
+      - home:/home/app/.upscaler
+      - api-output:/data/api-output
+    restart: unless-stopped
+
 volumes:
   api-output:
   weights:
