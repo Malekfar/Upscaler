@@ -6,6 +6,9 @@ FROM python:3.11-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PIP_DEFAULT_TIMEOUT=120 \
+    PIP_RETRIES=10 \
+    PIP_RESUME_RETRIES=10 \
     UPSCALER_HOST=0.0.0.0 \
     UPSCALER_PORT=7860 \
     UPSCALER_DEVICE=cpu \
@@ -19,6 +22,11 @@ RUN apt-get update \
         libgl1 \
         libglib2.0-0 \
     && rm -rf /var/lib/apt/lists/*
+
+# python:3.11-slim-bookworm ships pip 24.0. That release reports a truncated
+# wheel download as a hash mismatch and cannot resume the transfer. CPU torch
+# and imageio-ffmpeg are large enough for that to fail the image build.
+RUN pip install --no-cache-dir --upgrade "pip>=25.1"
 
 WORKDIR /app
 
