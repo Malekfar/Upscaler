@@ -6243,7 +6243,7 @@ def build_demo() -> gr.Blocks:
 
 def main(inbrowser: bool = False) -> None:
     build_demo().launch(
-        server_name="127.0.0.1",
+        server_name=os.environ.get("UPSCALER_HOST", "127.0.0.1"),
         server_port=int(os.environ.get("UPSCALER_PORT", "7860")),
         theme=THEME,
         css=_CSS,

@@ -1,0 +1,16 @@
+.git
+.github
+.venv
+venv
+__pycache__
+*.py[cod]
+*.egg-info
+.pytest_cache
+upscaler/weights
+upscaler/resume
+out
+docs
+specs
+tests
+*.pth
+*.onnx

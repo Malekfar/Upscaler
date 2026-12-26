@@ -1,0 +1,20 @@
+services:
+  upscaler-cpu:
+    build: .
+    image: upscaler-cpu
+    container_name: upscaler-cpu
+    ports:
+      - "7860:7860"
+    environment:
+      UPSCALER_HOST: "0.0.0.0"
+      UPSCALER_PORT: "7860"
+      UPSCALER_DEVICE: cpu
+      UPSCALER_WEIGHTS_DIR: /data/weights
+      UPSCALER_LIBRARY: /data/library
+      UPSCALER_CONFIG: /data/config.json
+    volumes:
+      - upscaler-data:/data
+    restart: unless-stopped
+
+volumes:
+  upscaler-data:

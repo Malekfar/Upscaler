@@ -35,6 +35,16 @@ pip install "local-upscaler[gui]"
 upscaler-gui                          # opens the app in your browser
 ```
 
+### Docker (CPU)
+
+```bash
+docker compose up --build
+```
+
+Then open <http://127.0.0.1:7860>. The `upscaler-cpu` service installs the CPU
+build of PyTorch and keeps the app on the CPU. Model weights, the library, and
+settings stay in the `upscaler-data` volume across restarts.
+
 Drag a photo in, click **Enhance**, done. Model weights download automatically
 (with checksum verification) the first time you use them.
 
