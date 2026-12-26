@@ -52,10 +52,13 @@ def test_pipeline_and_download(tmp_path, monkeypatch):
     assert listed["tags"] == payload["tags"]
     downloaded = client.get(payload["download_url"])
     assert downloaded.status_code == 200
-    assert downloaded.headers["content-type"] == "image/png"
+    assert downloaded.headers["content-type"] == "image/webp"
     result = Image.open(io.BytesIO(downloaded.content))
+    assert result.format == "WEBP"
     assert result.getpixel((0, 0))[0] > 80
-    assert (tmp_path / (payload["id"] + ".png")).exists()
+    webp_path = tmp_path / (payload["id"] + ".webp")
+    assert webp_path.exists()
+    assert not (tmp_path / (payload["id"] + ".png")).exists()
 
 
 def test_invalid_requests(tmp_path, monkeypatch):
@@ -119,7 +122,10 @@ def test_skip_upscale_and_swagger(tmp_path, monkeypatch):
     assert "tags" not in job
     assert job["model"] is None
     assert (job["width"], job["height"]) == (2, 3)
-    image = Image.open(io.BytesIO(client.get(job["download_url"]).content))
+    downloaded = client.get(job["download_url"])
+    assert downloaded.headers["content-type"] == "image/webp"
+    image = Image.open(io.BytesIO(downloaded.content))
+    assert image.format == "WEBP"
     assert image.getpixel((0, 0))[0] > 80
 
     docs = client.get("/api/docs")
@@ -209,7 +215,10 @@ def test_interrupted_job_is_recovered(tmp_path, monkeypatch):
         time.sleep(0.02)
     assert job["status"] == "completed"
     assert job["tagging"] is False
-    assert client.get(job["download_url"]).status_code == 200
+    downloaded = client.get(job["download_url"])
+    assert downloaded.status_code == 200
+    assert downloaded.headers["content-type"] == "image/webp"
+    assert Image.open(io.BytesIO(downloaded.content)).format == "WEBP"
 
 
 def test_tagging_failure_is_reported(tmp_path, monkeypatch):
@@ -233,6 +242,33 @@ def test_tagging_failure_is_reported(tmp_path, monkeypatch):
     assert job["stage"] == "tagging"
     assert "tagging failed" in job["error"]
     assert "download_url" not in job
+
+
+def test_pipeline_webp_is_smaller_than_png(tmp_path, monkeypatch):
+    monkeypatch.setattr(api, "_OUTPUT_DIR", tmp_path)
+    monkeypatch.setattr(api, "Upscaler", FakeUpscaler)
+    monkeypatch.setattr(api, "_engines", {})
+    client = TestClient(api.app)
+    source = io.BytesIO()
+    Image.effect_noise((96, 96), 48).convert("RGB").save(source, "PNG")
+    response = client.post(
+        "/api/pipeline",
+        files={"image": ("noise.png", source.getvalue(), "image/png")},
+        data={"tagging": "false"},
+    )
+    assert response.status_code == 202
+    for _ in range(200):
+        job = client.get(response.json()["status_url"]).json()
+        if job["status"] in ("completed", "failed"):
+            break
+        time.sleep(0.01)
+    assert job["status"] == "completed"
+    webp_path = tmp_path / (job["id"] + ".webp")
+    result = Image.open(webp_path)
+    assert result.format == "WEBP"
+    png_bytes = io.BytesIO()
+    result.save(png_bytes, "PNG")
+    assert webp_path.stat().st_size < len(png_bytes.getvalue())
 
 
 def test_legacy_database_migration(tmp_path):

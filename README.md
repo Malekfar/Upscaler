@@ -586,7 +586,7 @@ the official NAFNet Google Drive.
 ## Image pipeline API
 
 The API accepts an image, generates sports and recreation tags, optionally upscales it,
-applies color-and-light adjustments, and saves the result as a PNG. Start the Docker services with `docker compose up --build`;
+applies color-and-light adjustments, and saves the result as WebP at quality 90. Start the Docker services with `docker compose up --build`;
 the API and web UI are both available on port 9090. The
 Compose configuration requires an NVIDIA GPU. API output is stored persistently
 in the `api-output` Docker volume. Interactive Swagger documentation is available
@@ -617,7 +617,7 @@ curl http://localhost:9090/api/jobs/JOB_UUID
 ```
 
 Statuses are `queued`, `processing`, `completed`, and `failed`. A completed
-job includes output dimensions and an HTTPS `download_url`; GET that URL for the PNG.
+job includes output dimensions and an HTTPS `download_url`; GET that URL for the WebP.
 By default it also includes `tagging: true` and `tags`, for example
 `[{"label":"استخر","score":0.31}]`. The list may be empty if no labels meet
 the threshold. Scores are CLIP cosine similarities, not probabilities. Tagging

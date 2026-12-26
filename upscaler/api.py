@@ -23,6 +23,10 @@ from upscaler.models.registry import MODELS
 app = FastAPI(title="Upscaler Pipeline API", docs_url="/api/docs", openapi_url="/api/openapi.json", redoc_url=None)
 _OUTPUT_DIR = Path(os.environ.get("UPSCALER_API_OUTPUT_DIR", "out/api"))
 _MAX_UPLOAD = 20 * 1024 * 1024
+_OUTPUT_EXT = ".webp"
+_OUTPUT_FORMAT = "WEBP"
+_OUTPUT_QUALITY = 90
+_OUTPUT_MEDIA_TYPE = "image/webp"
 _engines = {}
 _tagger = None
 _workers = {}
@@ -181,7 +185,7 @@ def _process_job(directory, job):
     global _tagger
     job_id = job["id"]
     input_path = directory / "inputs" / (job_id + ".upload")
-    path = directory / (job_id + ".png")
+    path = directory / (job_id + _OUTPUT_EXT)
     terminal = False
     try:
         with Image.open(input_path) as source:
@@ -205,7 +209,7 @@ def _process_job(directory, job):
         _update(directory, job_id, stage="adjusting")
         result = adjust_image(result, AdjustParams(**json.loads(job["params"])))
         _update(directory, job_id, stage="saving")
-        result.save(path, "PNG")
+        result.save(path, _OUTPUT_FORMAT, quality=_OUTPUT_QUALITY)
         _update(directory, job_id, status="completed", stage="completed", width=result.width,
                 height=result.height, finished_at=_now(),
                 tags=json.dumps(tags, ensure_ascii=False) if tags is not None else None)
@@ -321,8 +325,8 @@ def queue_page():
 
 @app.get("/api/images/{image_id}", name="download")
 def download(image_id: UUID):
-    """Download a completed result as a PNG image."""
-    path = _OUTPUT_DIR / f"{image_id}.png"
+    """Download a completed result as a WebP image."""
+    path = _OUTPUT_DIR / f"{image_id}{_OUTPUT_EXT}"
     if not path.is_file():
         raise HTTPException(404, "Image not found")
-    return FileResponse(path, media_type="image/png", filename=path.name)
+    return FileResponse(path, media_type=_OUTPUT_MEDIA_TYPE, filename=path.name)
